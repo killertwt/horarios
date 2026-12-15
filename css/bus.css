@@ -1,0 +1,7 @@
+/* bus.css — extras do separador Autocarros (o resto vem de base.css) */
+.bus-status{margin:-6px 0 12px}
+.bus-card .card-head > div{min-width:0}
+.bus-card .card-head .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bus-card ul.next .time{display:flex;flex-direction:column;align-items:flex-end;gap:0}
+.bus-card ul.next .time .live,.bus-card ul.next .time .est{font-size:12px}
+.bus-card .empty b{color:var(--ink)}

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Horários de transportes</title>
+<meta name="claude:search" content="Painel de horários de transportes públicos com separadores para autocarros, comboio e metro. Mostra as próximas partidas em contagem decrescente, com tempo real quando disponível, e o horário completo do dia. Aspeto de painel de partidas escuro com destaques amarelos, pensado para telemóvel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/bus.css">
+<link rel="stylesheet" href="css/fertagus.css">
+<link rel="stylesheet" href="css/metro.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <h1>Próximas <b>partidas</b></h1>
+      <div class="clock"><span id="clock">--:--</span><small id="today"></small></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Transportes">
+      <button role="tab" id="t-bus" aria-controls="bus" aria-selected="true">Autocarros</button>
+      <button role="tab" id="t-fertagus" aria-controls="fertagus" aria-selected="false">Fertagus</button>
+      <button role="tab" id="t-metro" aria-controls="metro" aria-selected="false">Metro</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="tab" id="bus" role="tabpanel" aria-labelledby="t-bus"><p class="empty">A carregar autocarros…</p></section>
+  <section class="tab" id="fertagus" role="tabpanel" aria-labelledby="t-fertagus" hidden><p class="empty">A carregar Fertagus…</p></section>
+  <section class="tab" id="metro" role="tabpanel" aria-labelledby="t-metro" hidden><p class="empty">A carregar metro…</p></section>
+</main>
+<footer>Dados: Carris Metropolitana (API pública), horários oficiais Fertagus e Metro de Lisboa. Confirma sempre em caso de perturbações.</footer>
+
+<script src="js/core.js"></script>
+<script src="js/bus.js"></script>
+<script src="js/fertagus.js"></script>
+<script src="js/metro.js"></script>
+<script>
+{
+  const ids = ['bus', 'fertagus', 'metro'];
+  const started = {};
+  function show(id) {
+    if (!ids.includes(id)) id = ids[0];
+    for (const x of ids) {
+      document.getElementById(x).hidden = x !== id;
+      document.getElementById('t-' + x).setAttribute('aria-selected', String(x === id));
+    }
+    const mod = Tabs.get(id), el = document.getElementById(id);
+    if (mod && !started[id]) {
+      started[id] = true;
+      try { mod.init(el); } catch (e) { el.innerHTML = '<p class="status warn">Erro ao carregar este separador.</p>'; console.error(e); }
+    } else if (mod && mod.refresh) { try { mod.refresh(); } catch (e) { console.error(e); } }
+    H.store.set('tab', id);
+  }
+  for (const x of ids) document.getElementById('t-' + x).addEventListener('click', () => {
+    show(x);
+    try { history.replaceState(null, '', '#' + x); } catch (e) { }
+  });
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1) || H.store.get('tab', 'bus'));
+
+  const dias = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function tick() {
+    const p = H.lisbonParts();
+    document.getElementById('clock').textContent = String(p.hh).padStart(2, '0') + ':' + String(p.mm).padStart(2, '0');
+    const t = H.dayType(p);
+    document.getElementById('today').textContent = dias[p.wd] + (t === 'domingo' && p.wd !== 0 ? ' · feriado' : '');
+  }
+  tick(); setInterval(tick, 10000);
+
+  // Atualizar o separador visível a cada 30 s
+  setInterval(() => {
+    for (const x of ids) if (!document.getElementById(x).hidden) { const m = Tabs.get(x); if (m && m.refresh && started[x]) m.refresh(); }
+  }, 30000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+/* metro.css — extras do separador Metro (o resto vem de base.css) */
+#metro .mt-seg-wrap{flex:0 0 auto}
+#metro .mt-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:0}
+#metro .mt-grid{margin:10px 0 14px}
+#metro .card-head .badge{min-width:0;font-size:16px;height:26px}
+#metro .mt-hw{border-collapse:collapse;width:100%;max-width:420px;font-variant-numeric:tabular-nums;font-size:15px;margin:4px 0 8px}
+#metro .mt-hw th,#metro .mt-hw td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
+#metro .mt-hw th{color:var(--mute);font-weight:600;font-size:13px}
+#metro .mt-hw tr.on td{font-weight:700}

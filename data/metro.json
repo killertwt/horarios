@@ -1,0 +1,87 @@
+{
+  "_sobre": "Metro de Lisboa — Linhas Amarela e Verde. Estações e ordem: rede em vigor em dez. 2026 (a Linha Circular Rato–Estrela–Santos–Cais do Sodré ainda não abriu; inauguração apontada para o 1.º trimestre de 2027). Códigos = stop_id da API EstadoServicoML do Metro (api.metrolisboa.pt:8243). 'min' = minutos aproximados desde o primeiro terminal da lista (estimado a partir das distâncias entre estações: 0,8 min por paragem + ~40 km/h), usado só para as estimativas. Intervalos: 'oficial' = valor da tabela 'Horários e frequências' de metrolisboa.pt (lido via resumo de pesquisa, não diretamente); 'aprox' = estimativa a partir de fontes secundárias. Confirmar em https://www.metrolisboa.pt/viajar/horarios-e-frequencias/",
+  "atualizado": "2026-12-15",
+  "horario": {
+    "abre": "06:30",
+    "fecha": "01:00",
+    "nota": "O Metro funciona todos os dias das 06:30 à 01:00 (últimas partidas dos terminais por volta da 01:00)."
+  },
+  "circular": "A Linha Circular (prolongamento Rato–Cais do Sodré, com Estrela e Santos) está prevista para o 1.º trimestre de 2027. Quando abrir, a Amarela passa a ligar Odivelas a Telheiras e a Verde fecha-se em anel — estes dados terão de ser atualizados.",
+  "linhas": {
+    "amarela": {
+      "nome": "Amarela",
+      "api": "Amarela",
+      "cor": "#FDB913",
+      "texto": "#1b1b1b",
+      "omissao": "MP",
+      "estacoes": [
+        { "nome": "Rato", "codigo": "RA", "min": 0 },
+        { "nome": "Marquês de Pombal", "codigo": "MP", "min": 1.8 },
+        { "nome": "Picoas", "codigo": "PI", "min": 3.7 },
+        { "nome": "Saldanha", "codigo": "SA", "min": 5.2 },
+        { "nome": "Campo Pequeno", "codigo": "CP", "min": 7.1 },
+        { "nome": "Entre Campos", "codigo": "EC", "min": 8.9 },
+        { "nome": "Cidade Universitária", "codigo": "CU", "min": 11.6 },
+        { "nome": "Campo Grande", "codigo": "CG", "min": 14.7 },
+        { "nome": "Quinta das Conchas", "codigo": "QC", "min": 16.8 },
+        { "nome": "Lumiar", "codigo": "LU", "min": 18.8 },
+        { "nome": "Ameixoeira", "codigo": "AX", "min": 20.6 },
+        { "nome": "Senhor Roubado", "codigo": "SR", "min": 24.1 },
+        { "nome": "Odivelas", "codigo": "OD", "min": 26.4 }
+      ],
+      "intervalos": {
+        "uteis": [
+          { "de": "06:30", "ate": "07:15", "min": 7.5, "fonte": "oficial" },
+          { "de": "07:15", "ate": "09:30", "min": 3.83, "fonte": "oficial" },
+          { "de": "09:30", "ate": "16:45", "min": 5.83, "fonte": "aprox" },
+          { "de": "16:45", "ate": "19:00", "min": 4.08, "fonte": "oficial" },
+          { "de": "19:00", "ate": "20:00", "min": 6.5, "fonte": "aprox" },
+          { "de": "20:00", "ate": "21:00", "min": 8.92, "fonte": "oficial" },
+          { "de": "21:00", "ate": "25:00", "min": 9, "fonte": "oficial" }
+        ],
+        "fds": [
+          { "de": "06:30", "ate": "09:00", "min": 9.5, "fonte": "aprox" },
+          { "de": "09:00", "ate": "21:00", "min": 8.08, "fonte": "aprox" },
+          { "de": "21:00", "ate": "25:00", "min": 11.83, "fonte": "aprox" }
+        ]
+      }
+    },
+    "verde": {
+      "nome": "Verde",
+      "api": "Verde",
+      "cor": "#00A9A6",
+      "texto": "#06201f",
+      "omissao": "BC",
+      "estacoes": [
+        { "nome": "Telheiras", "codigo": "TE", "min": 0 },
+        { "nome": "Campo Grande", "codigo": "CG", "min": 2.0 },
+        { "nome": "Alvalade", "codigo": "AL", "min": 5.5 },
+        { "nome": "Roma", "codigo": "RM", "min": 7.2 },
+        { "nome": "Areeiro", "codigo": "AE", "min": 9.6 },
+        { "nome": "Alameda", "codigo": "AM", "min": 11.3 },
+        { "nome": "Arroios", "codigo": "AR", "min": 12.9 },
+        { "nome": "Anjos", "codigo": "AN", "min": 14.6 },
+        { "nome": "Intendente", "codigo": "IN", "min": 16.0 },
+        { "nome": "Martim Moniz", "codigo": "MM", "min": 17.7 },
+        { "nome": "Rossio", "codigo": "RO", "min": 19.3 },
+        { "nome": "Baixa-Chiado", "codigo": "BC", "min": 20.8 },
+        { "nome": "Cais do Sodré", "codigo": "CS", "min": 22.9 }
+      ],
+      "intervalos": {
+        "uteis": [
+          { "de": "06:30", "ate": "07:15", "min": 7.5, "fonte": "aprox" },
+          { "de": "07:15", "ate": "09:30", "min": 4.25, "fonte": "aprox" },
+          { "de": "09:30", "ate": "16:45", "min": 6, "fonte": "aprox" },
+          { "de": "16:45", "ate": "19:00", "min": 4.5, "fonte": "aprox" },
+          { "de": "19:00", "ate": "21:00", "min": 7, "fonte": "aprox" },
+          { "de": "21:00", "ate": "25:00", "min": 9.5, "fonte": "aprox" }
+        ],
+        "fds": [
+          { "de": "06:30", "ate": "09:00", "min": 9.5, "fonte": "aprox" },
+          { "de": "09:00", "ate": "21:00", "min": 8.08, "fonte": "aprox" },
+          { "de": "21:00", "ate": "25:00", "min": 11.83, "fonte": "aprox" }
+        ]
+      }
+    }
+  }
+}
