@@ -113,7 +113,8 @@
   // Ficheiros locais do próprio site (data/*.json)
   const localCache = {};
   function getLocal(path) {
-    if (!localCache[path]) localCache[path] = fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.json(); });
+    if (!localCache[path]) localCache[path] = fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.json(); })
+      .catch(e => { delete localCache[path]; throw e; }); // permite "Tentar de novo"
     return localCache[path];
   }
 

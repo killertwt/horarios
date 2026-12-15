@@ -1,6 +1,7 @@
 /* metro.js — separador "Metro": Metro de Lisboa, Linhas Amarela e Verde.
-   Dados estáticos em data/metro.json (estações, códigos da API, horário, intervalos).
-   Sem chave, mostra ESTIMATIVAS a partir dos intervalos oficiais (nunca apresentadas como tempo real).
+   Dados estáticos em data/metro.json (estações, códigos da API, horário, intervalos oficiais).
+   Sem tempo real, NÃO inventa horas: mostra só "de quanto em quanto tempo passa" (intervalo
+   oficial arredondado) e a espera média. Contagens decrescentes só com tempo real ativo.
 
    ─── TEMPO REAL (opcional) ─────────────────────────────────────────────────────────────
    A API oficial (EstadoServicoML, https://api.metrolisboa.pt:8243) exige um token OAuth
@@ -25,7 +26,7 @@
   let rt = { code: null, at: 0, rows: null, err: null, busy: false };
   let destinos = null;          // id_destino -> nome
 
-  // ---------- estado ----------
+  // ---------- estado (chave 'metro' compatível com versões anteriores) ----------
   function loadState() {
     const s = H.store.get('metro', {}) || {};
     st = { line: s.line === 'verde' ? 'verde' : 'amarela', st: s.st || {} };
@@ -39,7 +40,14 @@
 
   // ---------- utilitários ----------
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  const fmtMin = m => Math.round(m) + ' min';
+  // "HH:MM" de fecho -> minutos do dia de exploração (horas da madrugada contam como +24h)
+  const closeMins = t => { const m = H.toMins(t); return m < 300 ? m + 1440 : m; };
+  // "à 01:00" / "às 03:00"; "da 01:00" / "das 03:00"
+  const isOne = t => { const h = Math.floor(H.toMins(t) / 60) % 24; return h === 1 || h === 0; };
+  const aHora = t => (isOne(t) ? 'à ' : 'às ') + H.fmtTime(H.toMins(t));
+  const deHora = t => (isOne(t) ? 'da ' : 'das ') + H.fmtTime(H.toMins(t));
+  const every = m => Math.max(1, Math.round(m));           // intervalo -> minutos inteiros
+  const avgWait = m => Math.max(1, Math.round(m / 2));     // espera média ≈ metade do intervalo
 
   // Dia de exploração: antes das 05:00 conta como o dia anterior (serviço até à 01:00)
   function serviceDay(p) {
@@ -50,26 +58,31 @@
   function bandsFor(L, p) {
     return L.intervalos[H.dayType(p) === 'uteis' ? 'uteis' : 'fds'];
   }
-  function headwayAt(bands, sm) {
+  function bandAt(bands, sm) {
     for (const b of bands) if (sm >= H.toMins(b.de) && sm < H.toMins(b.ate)) return b;
-    return bands[bands.length - 1];
+    return sm < H.toMins(bands[0].de) ? bands[0] : bands[bands.length - 1];
+  }
+  // Índice da primeira estação do troço norte (Amarela: Quinta das Conchas), ou -1
+  function northIdx(L) {
+    return L.norte_desde ? L.estacoes.findIndex(s => s.codigo === L.norte_desde) : -1;
   }
 
-  // Partidas teóricas de um terminal: 06:30 + intervalos sucessivos até à 01:00
-  function departures(bands) {
-    const out = [], end = H.toMins(data.horario.fecha) + 1440;
-    let t = H.toMins(data.horario.abre);
-    while (t <= end + 0.01) { out.push(t); t += headwayAt(bands, t).min; }
-    return out;
+  // Intervalo para uma direção na estação idx. Devolve { min, note }.
+  // dir 'fim' = para o último da lista (Odivelas / Cais do Sodré), 'ini' = para o primeiro.
+  function headwayFor(L, b, idx, dir) {
+    const ni = northIdx(L);
+    if (!b.norte || ni < 1) return { min: b.min, note: '' };
+    const turn = L.estacoes[ni - 1].nome;               // onde metade dos metros acaba (Campo Grande)
+    if (idx >= ni || (idx === ni - 1 && dir === 'fim'))
+      return { min: b.norte, note: `Metade dos metros fica em ${turn}.` };
+    if (dir === 'fim') return { min: b.min, note: `Metade dos metros só vai até ${turn}.` };
+    return { min: b.min, note: '' };
   }
 
-  // Direções da estação escolhida: 'fim' = para o último da lista, 'ini' = para o primeiro
-  function directions(L, idx) {
-    const S = L.estacoes, first = S[0], last = S[S.length - 1];
-    return [
-      { key: 'fim', to: last.nome, terminal: idx === S.length - 1, offset: S[idx].min - first.min },
-      { key: 'ini', to: first.nome, terminal: idx === 0, offset: last.min - S[idx].min }
-    ];
+  // Horário do dia de exploração (com dias especiais, ex.: passagem de ano)
+  function hoursFor(ymd) {
+    const x = (data.especiais || {})[ymd] || {};
+    return { abre: x.abre || data.horario.abre, fecha: x.fecha || data.horario.fecha, nota: x.nota || '' };
   }
 
   // ---------- tempo real ----------
@@ -98,7 +111,8 @@
       const rows = await apiGet('/tempoEspera/Estacao/' + encodeURIComponent(code));
       rt = { code, at: Date.now(), rows, err: null, busy: false };
     } catch (e) {
-      rt = { code, at: Date.now(), rows: null, err: e.name === 'AbortError' ? 'sem resposta' : (e.message || 'erro'), busy: false };
+      console.warn('Metro: tempo real indisponível', e);   // detalhe técnico só na consola
+      rt = { code, at: Date.now(), rows: null, err: true, busy: false };
     }
     render();
   }
@@ -112,7 +126,7 @@
     if (ymd === H.shiftYmd(p.ymd, -1)) return nowSecs + 86400 - secs;
     return Infinity;
   }
-  // Agrupa as chegadas em tempo real por direção. Devolve { fim:[min], ini:[min] } ou null.
+  // Agrupa as chegadas em tempo real por direção. Devolve { fim:[...], ini:[...] } ou null.
   function realtimeFor(L, idx, p) {
     if (!rt.rows || rt.code !== L.estacoes[idx].codigo) return null;
     const pos = {};
@@ -148,8 +162,9 @@
     const L = lineData(), code = stationCode();
     const opts = L.estacoes.map(s => `<option value="${H.esc(s.codigo)}"${s.codigo === code ? ' selected' : ''}>${H.esc(s.nome)}</option>`).join('');
     el.querySelector('.mt-controls').innerHTML = `
-      <div class="mt-seg-wrap"><div class="seg" role="group" aria-label="Linha">${seg}</div></div>
-      <label class="pick">Estação<select class="picker mt-station">${opts}</select></label>`;
+      <div class="mt-seg-wrap"><span class="mt-lbl" id="mt-line-lbl">A minha linha</span>
+        <div class="seg" role="group" aria-labelledby="mt-line-lbl">${seg}</div></div>
+      <label class="pick">A minha estação<select class="picker mt-station">${opts}</select></label>`;
     el.querySelectorAll('[data-line]').forEach(b => b.addEventListener('click', () => {
       if (st.line === b.dataset.line) return;
       st.line = b.dataset.line; saveState(); renderControls(); render(); refreshRT();
@@ -159,77 +174,92 @@
     });
   }
 
-  function cardHtml(L, d, est, live, sm, bands, lastTrain) {
-    const hw = headwayAt(bands, sm);
-    const head = `<div class="card-head"><span class="badge" style="--c:${H.esc(L.cor)};--tc:${H.esc(L.texto)}">${H.esc(L.nome)}</span>
-      <div><h2>→ ${H.esc(d.to)}</h2><div class="sub">${d.terminal ? 'estação terminal' : 'a cada ~' + fmtMin(hw.min)}</div></div></div>`;
-    if (d.terminal) return `<article class="card">${head}<p class="empty">Esta é a estação terminal — não há comboios neste sentido.</p></article>`;
-    let items = '';
-    if (live && live.length) {
-      items = live.slice(0, N_NEXT).map(x => `<li><span class="wait">${H.esc(H.fmtWait(x.wait))}</span>
-        <span class="time">~${H.esc(H.fmtTime(H.lisbonParts().mins + x.wait))}<span class="note">${norm(x.dest) !== norm(d.to) ? 'até ' + H.esc(x.dest) + ' · ' : ''}<span class="live">tempo real</span></span></span></li>`).join('');
-    } else if (est.length) {
-      items = est.slice(0, N_NEXT).map(t => `<li><span class="wait">${t - sm < 0.75 ? 'agora' : '~' + H.esc(H.fmtWait(t - sm))}</span>
-        <span class="time">~${H.esc(H.fmtTime(t))}<span class="note est">estimativa</span></span></li>`).join('');
-    }
-    let foot = '';
-    if (!live && est.length && est.length < N_NEXT) foot = `<p class="status">Último comboio deste sentido por volta das ${H.esc(H.fmtTime(lastTrain))} (estimativa).</p>`;
-    if (!items) return `<article class="card">${head}<p class="empty">Já não há comboios neste sentido hoje.</p></article>`;
-    return `<article class="card">${head}<ul class="next">${items}</ul>${foot}</article>`;
+  function cardHead(L, to) {
+    return `<div class="card-head"><span class="badge" style="--c:${H.esc(L.cor)};--tc:${H.esc(L.texto)}">${H.esc(L.nome)}</span>
+      <h2>Para ${H.esc(to)}</h2></div>`;
   }
 
-  function bandsTable(L, bands, sm) {
+  function cardHtml(L, d, hw, live, fecha) {
+    const last = `<p class="mt-last">Último metro: por volta ${H.esc(deHora(fecha))}</p>`;
+    if (live && live.length) {
+      const items = live.slice(0, N_NEXT).map(x => `<li><span class="wait">${H.esc(H.fmtWait(x.wait))}</span>
+        <span class="time">${norm(x.dest) !== norm(d.to) ? 'só até ' + H.esc(x.dest) : ''}<span class="live">tempo real</span></span></li>`).join('');
+      return `<article class="card">${cardHead(L, d.to)}<ul class="next">${items}</ul>${last}</article>`;
+    }
+    const n = every(hw.min);
+    return `<article class="card">${cardHead(L, d.to)}
+      <p class="mt-freq">Passa de <b>${n} em ${n}</b> minutos</p>
+      ${hw.note ? `<p class="mt-note">${H.esc(hw.note)}</p>` : ''}
+      <p class="mt-wait">Espera média: cerca de ${avgWait(hw.min)} min</p>
+      ${last}</article>`;
+  }
+
+  function bandsTable(L, bands, sm, idx) {
+    const ni = northIdx(L);
     const rows = bands.map(b => {
-      const on = sm >= H.toMins(b.de) && sm < H.toMins(b.ate);
-      return `<tr${on ? ' class="on"' : ''}><td>${H.esc(b.de)}–${H.esc(H.fmtTime(H.toMins(b.ate)))}</td><td>~${H.esc(String(Math.round(b.min * 10) / 10).replace('.', ','))} min</td><td>${b.fonte === 'oficial' ? 'oficial' : 'aprox.'}</td></tr>`;
+      const on = sm != null && sm >= H.toMins(b.de) && sm < H.toMins(b.ate);
+      let txt;
+      if (b.norte && ni > 0 && idx >= ni) txt = `${every(b.norte)} em ${every(b.norte)} min`;
+      else {
+        txt = `${every(b.min)} em ${every(b.min)} min`;
+        if (b.norte && ni > 0) txt += `<span class="mt-sub">depois de ${H.esc(L.estacoes[ni - 1].nome)}: ${every(b.norte)} em ${every(b.norte)} min</span>`;
+      }
+      return `<tr${on ? ' class="on"' : ''}><td>${H.esc(b.de)}–${H.esc(H.fmtTime(H.toMins(b.ate)))}</td><td>${txt}</td></tr>`;
     }).join('');
-    return `<details class="full"><summary>Intervalos de hoje — Linha ${H.esc(L.nome)}</summary>
-      <table class="mt-hw"><thead><tr><th>Período</th><th>Intervalo</th><th>Fonte</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="status">${H.esc(data.horario.nota)} “Oficial” = tabela de horários e frequências do Metro; “aprox.” = estimativa a partir de outras fontes. ${H.esc(data.circular)}</p></details>`;
+    return `<details class="full mt-full"><summary>Ver de quanto em quanto tempo passa hoje</summary>
+      <table class="mt-hw"><thead><tr><th>Hora</th><th>Passa de</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   }
 
   function render() {
     if (!el) return;
     const box = el.querySelector('.mt-body');
-    if (err) { box.innerHTML = `<p class="status warn">Não foi possível carregar os dados do Metro (${H.esc(err)}).</p>`; return; }
+    if (err) {
+      box.innerHTML = H.errorHtml();
+      box.querySelector('[data-retry]').addEventListener('click', load);
+      return;
+    }
     if (!data) return;
     const L = lineData(), code = stationCode();
     const idx = L.estacoes.findIndex(s => s.codigo === code);
+    const S = L.estacoes;
     const now = H.lisbonParts();
     const { p: dayP, sm } = serviceDay(now);
+    const hrs = hoursFor(dayP.ymd);
+    const close = closeMins(hrs.fecha);
+    const opens = H.toMins(hrs.abre);
+
+    // Fechado: as estações fecham à hora de fecho (01:00) e abrem às 06:30, em todas as estações.
+    const closed = sm >= close || sm < opens;
+    if (closed) {
+      // Mostrar o horário do dia que vai abrir (o dia de calendário atual)
+      const bands = bandsFor(L, now);
+      box.innerHTML = `<p class="banner">O metro está fechado. Abre ${H.esc(aHora(hoursFor(now.ymd).abre))}.</p>
+        ${bandsTable(L, bands, null, idx)}`;
+      return;
+    }
+
     const bands = bandsFor(L, dayP);
-    const deps = departures(bands);
-    const dirs = directions(L, idx);
+    const b = bandAt(bands, sm);
     const live = RT_ON ? realtimeFor(L, idx, now) : null;
 
-    // Fechado? (depois do último comboio na estação e antes das 06:30)
-    const lastAny = Math.max(...dirs.filter(d => !d.terminal).map(d => deps[deps.length - 1] + d.offset));
-    const closed = !live && (sm > lastAny + 1 || sm < H.toMins(data.horario.abre));
-
-    let status;
-    if (closed) {
-      status = `<p class="status warn">Metro fechado — abre às ${H.esc(data.horario.abre)}.</p>`;
-    } else if (live) {
+    let top = '';
+    if (sm >= close - (data.horario.ultimas_entradas_min || 15))
+      top += `<p class="banner">Últimas entradas até ${H.esc(aHora(hrs.fecha))}.</p>`;
+    if (hrs.nota) top += `<p class="status">${H.esc(hrs.nota)}</p>`;
+    if (live) {
       const age = Math.round((Date.now() - rt.at) / 1000);
-      status = `<p class="status"><span class="live">Tempo real</span> — API do Metro de Lisboa (atualizado há ${age} s).</p>`;
-    } else if (RT_ON && rt.err) {
-      status = `<p class="status warn">Tempo real indisponível (${H.esc(rt.err)}) — a mostrar <span class="est">estimativas</span> com base nos intervalos.</p>`;
+      top += `<p class="status"><span class="live">Tempo real</span> — atualizado há ${age} s.</p>`;
     } else {
-      const hw = headwayAt(bands, sm);
-      status = `<p class="status"><span class="est">Estimativa</span> — sem tempo real (a API do Metro exige chave). Comboios a cada ~${fmtMin(hw.min)} nesta altura${hw.fonte === 'oficial' ? ' (intervalo oficial)' : ' (intervalo aproximado)'}; as horas exatas podem diferir alguns minutos.</p>`;
+      top += `<p class="status">O Metro de Lisboa não dá horas exatas aqui — mostramos de quanto em quanto tempo passa.</p>`;
     }
 
-    let cards;
-    if (closed) {
-      cards = dirs.map(d => `<article class="card"><div class="card-head"><span class="badge" style="--c:${H.esc(L.cor)};--tc:${H.esc(L.texto)}">${H.esc(L.nome)}</span><div><h2>→ ${H.esc(d.to)}</h2></div></div>
-        <p class="empty">${d.terminal ? 'Estação terminal.' : 'Metro fechado — abre às ' + H.esc(data.horario.abre) + '.'}</p></article>`).join('');
-    } else {
-      cards = dirs.map(d => {
-        const est = deps.map(t => t + d.offset).filter(t => t >= sm - 0.25);
-        return cardHtml(L, d, est, live ? live[d.key] : null, sm, bands, deps[deps.length - 1] + d.offset);
-      }).join('');
-    }
-    box.innerHTML = `${status}<div class="grid mt-grid">${cards}</div>${bandsTable(L, bands, sm)}`;
+    // Direções; na estação terminal só há um sentido
+    const dirs = [];
+    if (idx < S.length - 1) dirs.push({ key: 'fim', to: S[S.length - 1].nome });
+    if (idx > 0) dirs.push({ key: 'ini', to: S[0].nome });
+    const cards = dirs.map(d => cardHtml(L, d, headwayFor(L, b, idx, d.key), live ? live[d.key] : null, hrs.fecha)).join('');
+
+    box.innerHTML = `${top}<div class="grid mt-grid">${cards}</div>${bandsTable(L, bands, sm, idx)}`;
   }
 
   function refreshRT() {
@@ -237,15 +267,24 @@
     fetchRealtime(stationCode());
   }
 
+  // Carregar dados. H.getLocal guarda a promessa (mesmo falhada), por isso ao tentar de novo
+  // vai-se buscar o ficheiro diretamente.
+  let tries = 0;
+  function load() {
+    const p = tries++ === 0 ? H.getLocal(DATA)
+      : fetch(DATA, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(DATA); return r.json(); });
+    if (err) { err = null; el.querySelector('.mt-body').innerHTML = '<p class="empty">A carregar…</p>'; }
+    p.then(d => { data = d; renderControls(); render(); refreshRT(); })
+      .catch(e => { console.error('Metro:', e); err = true; render(); });
+  }
+
   Tabs.register('metro', {
     init(root) {
       el = root;
       loadState();
-      el.innerHTML = `<p class="intro">Metro de Lisboa — próximos comboios na estação escolhida.</p>
+      el.innerHTML = `<p class="intro">Metro de Lisboa — Linhas Amarela e Verde.</p>
         <div class="controls mt-controls"></div><div class="mt-body"><p class="empty">A carregar…</p></div>`;
-      H.getLocal(DATA).then(d => {
-        data = d; renderControls(); render(); refreshRT();
-      }).catch(e => { err = e.message || String(e); render(); });
+      load();
     },
     refresh() { render(); refreshRT(); }
   });

@@ -1,9 +1,19 @@
 /* metro.css — extras do separador Metro (o resto vem de base.css) */
-#metro .mt-seg-wrap{flex:0 0 auto}
+#metro .mt-seg-wrap{flex:0 0 auto;display:flex;flex-direction:column;gap:4px}
+#metro .mt-lbl{font-size:14px;color:var(--mute)}
 #metro .mt-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:0}
 #metro .mt-grid{margin:10px 0 14px}
 #metro .card-head .badge{min-width:0;font-size:16px;height:26px}
-#metro .mt-hw{border-collapse:collapse;width:100%;max-width:420px;font-variant-numeric:tabular-nums;font-size:15px;margin:4px 0 8px}
-#metro .mt-hw th,#metro .mt-hw td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
-#metro .mt-hw th{color:var(--mute);font-weight:600;font-size:13px}
+#metro .card p{margin:0}
+#metro .mt-freq{font-family:"Barlow Condensed","Barlow",sans-serif;font-size:30px;font-weight:600;line-height:1.1}
+#metro .mt-freq b{font-weight:700}
+#metro .mt-note{font-size:15px}
+#metro .mt-wait{font-size:17px}
+#metro .mt-last{font-size:14px;color:var(--mute)}
+#metro .live{font-size:14px}
+#metro ul.next .time{display:flex;flex-direction:column;align-items:flex-end;font-size:14px}
+#metro .mt-hw{border-collapse:collapse;width:100%;max-width:420px;font-variant-numeric:tabular-nums;font-size:16px;margin:4px 0 8px}
+#metro .mt-hw th,#metro .mt-hw td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+#metro .mt-hw th{color:var(--mute);font-weight:600;font-size:14px}
 #metro .mt-hw tr.on td{font-weight:700}
+#metro .mt-sub{display:block;font-size:14px;color:var(--mute);font-weight:400}
