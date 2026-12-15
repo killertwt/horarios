@@ -38,6 +38,18 @@
     return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
   }
 
+  // Espera para mostrar em grande: até 59 min mostra "N min"; a partir de 1 h mostra a hora ("às 20:10")
+  // e a espera em pequeno. Devolve { big, small }.
+  function bigWait(diff, mins) {
+    if (diff < 60) return { big: fmtWait(diff), small: fmtTime(mins) };
+    return { big: 'às ' + fmtTime(mins), small: 'daqui a ' + fmtWait(diff) };
+  }
+  // Mensagem de erro simples, com botão "Tentar de novo" (data-retry).
+  function errorHtml() {
+    return '<div class="errbox"><p>Não foi possível carregar os horários. Verifique a ligação à Internet.</p>' +
+      '<button type="button" data-retry>Tentar de novo</button></div>';
+  }
+
   // Feriados nacionais (Portugal) — fixos + móveis (Páscoa).
   function easter(y) {
     const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
@@ -105,7 +117,7 @@
     return localCache[path];
   }
 
-  window.H = { TZ, lisbonParts, toMins, fmtTime, fmtWait, holidays, isHoliday, dayType, shiftYmd, weekdayOf, esc, store, getJSON, getLocal };
+  window.H = { TZ, lisbonParts, toMins, fmtTime, fmtWait, bigWait, errorHtml, holidays, isHoliday, dayType, shiftYmd, weekdayOf, esc, store, getJSON, getLocal };
 
   // Registo de separadores: cada módulo faz Tabs.register('bus', { init(el), refresh() })
   const reg = {};

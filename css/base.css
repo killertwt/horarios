@@ -38,7 +38,7 @@ nav.tabs button:focus-visible{outline:3px solid var(--accent);outline-offset:-3p
 
 main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
 section.tab[hidden]{display:none}
-.intro{color:var(--mute);margin:0 0 14px;font-size:15px}
+.intro{color:var(--ink);margin:0 0 14px;font-size:16px}
 
 /* Grelha de cartões */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
@@ -61,13 +61,14 @@ ul.next .note{display:block;font-size:13px;color:var(--mute)}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.live::before{animation:none}}
-.est{color:var(--mute);font-size:13px}
+.est{color:var(--mute);font-size:14px}
 .empty{color:var(--mute);padding:8px 0}
-.status{font-size:13px;color:var(--mute)}
+.status{font-size:14px;color:var(--mute)}
 .status.warn{color:var(--warn)}
 
 /* Controlos */
-.seg{display:inline-flex;background:var(--panel2);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--panel2);border-radius:12px;padding:4px;gap:4px;flex-wrap:nowrap;max-width:100%}
+.seg button{flex:1 1 auto;white-space:nowrap}
 .seg button{min-height:44px;padding:8px 14px;border:0;border-radius:9px;background:transparent;cursor:pointer;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px #0003}
 label.pick{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
@@ -78,10 +79,21 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 
 /* Horário completo */
 details.full{border-top:1px solid var(--line);padding-top:8px}
-details.full summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details.full summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;list-style:none}
+details.full summary::-webkit-details-marker{display:none}
+details.full summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}
+details.full[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 .times{display:flex;flex-wrap:wrap;gap:6px 12px;font-variant-numeric:tabular-nums;padding:6px 0}
-.times span.past{color:var(--mute);opacity:.55}
+.times span.past{color:var(--mute);opacity:.75;text-decoration:line-through;text-decoration-thickness:1px}
 .times span.nx{background:var(--accent);color:#111;border-radius:6px;padding:0 5px;font-weight:700}
 .times .hr{width:100%;font-size:13px;color:var(--mute);margin-top:4px}
 
 footer{max-width:1100px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
+
+/* Erro com botão */
+.errbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.errbox p{margin:0 0 10px}
+.errbox button,.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:600}
+/* Faixa de aviso (ex.: fechado, sem serviço até de manhã) */
+.banner{background:var(--panel2);border-radius:var(--radius);padding:14px 16px;font-size:17px;font-weight:600;margin-bottom:14px}
+ul.next .small{display:block;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
