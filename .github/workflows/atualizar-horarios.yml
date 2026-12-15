@@ -1,0 +1,34 @@
+name: Atualizar horários dos autocarros
+
+# Todas as segundas-feiras às 04:17 (UTC) vai buscar o horário oficial
+# da Carris Metropolitana e atualiza data/bus.json se tiver mudado.
+# Também pode ser corrido à mão: separador Actions > "Run workflow".
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar data/bus.json
+        run: python3 tools/gen_bus.py --out data/bus.json
+      - name: Guardar alterações
+        run: |
+          if git diff --quiet -- data/bus.json; then
+            echo "Sem alterações."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add data/bus.json
+          git commit -m "Atualizar horários dos autocarros"
+          git push
