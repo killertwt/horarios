@@ -1,17 +1,41 @@
 /* fertagus.css — extras do separador Fertagus (o resto vem de base.css) */
+/* Sentido sempre numa linha, por cima das estações */
+#fertagus .ft-controls > .seg{flex:1 1 100%;display:flex}
 #fertagus .ft-quick{flex:0 0 auto;display:flex}
 #fertagus .ft-coina{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer;font-weight:600}
 #fertagus .ft-coina:hover{border-color:var(--accent)}
-#fertagus ul.next li > span:first-child{display:flex;flex-direction:column;gap:3px}
-#fertagus .ft-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-#fertagus .ft-tags{display:flex;gap:4px}
-#fertagus .ft-tag{display:inline-block;font-size:12px;line-height:1.5;padding:0 6px;border-radius:6px;font-weight:600;white-space:nowrap;border:1px solid var(--line);color:var(--ink);font-variant-numeric:normal}
-#fertagus .ft-tag.stb{background:light-dark(#dde7f5,#1f3552);border-color:transparent}
-#fertagus .ft-tag.coina{background:light-dark(#fbe3d3,#4a2b18);border-color:transparent}
+
+/* Linha de cada comboio: espera + hora | etiquetas, e a nota por baixo */
+#fertagus ul.next li{display:grid;grid-template-columns:1fr auto;align-items:start;gap:4px 10px}
+#fertagus .ft-when{display:flex;flex-direction:column;gap:3px}
+#fertagus ul.next .small{font-size:15px}
+#fertagus ul.next .note{grid-column:1/-1;font-size:15px;color:var(--ink)}
+#fertagus .ft-tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:2px}
+#fertagus .ft-tag{display:inline-block;font-size:13px;line-height:1.6;padding:0 8px;border-radius:6px;font-weight:600;white-space:nowrap;border:1px solid var(--line);color:var(--ink)}
 #fertagus .ft-tag.duplo{background:var(--ink);color:var(--panel);border-color:transparent}
-#fertagus .ft-tag.simples{color:var(--mute)}
+#fertagus .ft-tag.simples{color:var(--mute);font-weight:400}
+#fertagus .ft-tag.coina{background:light-dark(#fbe3d3,#4a2b18);border-color:transparent}
+/* Comboio que não chega ao destino escolhido: esbatido, com aviso */
+#fertagus li.ft-short .wait,#fertagus li.ft-short .small{color:var(--mute);opacity:.8}
+#fertagus li.ft-short .ft-tag.duplo{background:var(--mute)}
 #fertagus li.ft-short .note b{color:var(--warn)}
-#fertagus .times .ft-dep{display:inline-flex;align-items:center;gap:3px}
-#fertagus .times .ft-tag{font-size:10.5px;padding:0 4px}
-#fertagus .times span.nx .ft-tag{border-color:#0003}
+#fertagus .card .banner{margin:0}
+
+/* Lista do dia inteiro */
+#fertagus .times{gap:8px 14px}
+#fertagus .times .hr{font-size:14px}
+#fertagus .times .ft-dep{white-space:nowrap}
+#fertagus .ft-chip{display:inline-block;vertical-align:1px;font-size:12px;line-height:1.5;padding:0 5px;border-radius:5px;font-weight:600;white-space:nowrap;text-decoration:none}
+#fertagus .ft-chip.duplo{background:var(--ink);color:var(--panel)}
+#fertagus .ft-chip.coina{background:light-dark(#fbe3d3,#4a2b18);color:var(--ink)}
+#fertagus .times .ft-dep .ft-chip{margin-left:4px}
+#fertagus .times span.nx .ft-chip{box-shadow:0 0 0 1px #0004}
+#fertagus .ft-key{margin:2px 0 4px;font-size:14px;color:var(--mute)}
+#fertagus .status{margin:0}
 #fertagus .status a{color:inherit}
+
+/* Ecrãs largos: uma coluna confortável em vez de um cartão sozinho numa grelha */
+@media (min-width:900px){
+  #fertagus{max-width:680px}
+}
+#fertagus .ft-nw{white-space:nowrap}

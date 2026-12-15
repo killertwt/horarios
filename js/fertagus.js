@@ -6,9 +6,9 @@
     to_setubal: { label: 'Lisboa → Setúbal', from: 'Roma-Areeiro', to: 'Setúbal' },
     to_lisboa: { label: 'Setúbal → Lisboa', from: 'Setúbal', to: 'Roma-Areeiro' }
   };
-  const DAY_LABEL = { uteis: 'Dias úteis', sabado: 'Sábados, domingos e feriados', domingo: 'Sábados, domingos e feriados' };
   const COINA = 'Coina';
   const N_NEXT = 5;
+  const NIGHT_GAP = 120; // minutos: acima disto, aviso "não há comboios até de manhã"
 
   let el, data, err, st;
 
@@ -59,17 +59,23 @@
     return out.sort((x, y) => x.dep - y.dep);
   }
 
-  // Etiqueta curta que distingue os comboios à primeira vista: destino final (→ Setúbal)
-  // ou origem (→ Lisboa, todos terminam em Roma-Areeiro).
-  function routeTag(t, dir, short) {
-    const name = dir === 'to_setubal' ? t.term : t.orig;
-    const cls = name === COINA ? 'coina' : 'stb';
-    const txt = (dir === 'to_setubal' || short) ? name : 'desde ' + name;
-    return `<span class="ft-tag ${cls}">${H.esc(txt)}</span>`;
+  // Etiquetas só para a exceção: comboios que acabam em Coina (→ Setúbal) ou, para quem
+  // embarca em Coina, os que começam lá (→ Lisboa). Nada quando o comboio faz a linha toda.
+  function routeTag(t, dir, from) {
+    if (dir === 'to_setubal') return t.term === COINA ? '<span class="ft-tag coina">Só até Coina</span>' : '';
+    return t.orig === COINA && from === COINA ? '<span class="ft-tag coina">Começa em Coina</span>' : '';
   }
-  function carTag(t, short) {
-    return t.duplo ? `<span class="ft-tag duplo" title="Composição dupla">${short ? 'D' : 'Duplo'}</span>`
-      : (short ? '' : `<span class="ft-tag simples" title="Composição simples">Simples</span>`);
+  function carTag(t) {
+    return t.duplo ? '<span class="ft-tag duplo">Comboio duplo</span>' : '<span class="ft-tag simples">Comboio simples</span>';
+  }
+  // Fichas pequenas para a lista do dia inteiro
+  function chips(t, dir) {
+    return (t.duplo ? '<span class="ft-chip duplo">duplo</span>' : '') +
+      (dir === 'to_setubal' && t.term === COINA ? '<span class="ft-chip coina">só Coina</span>' : '');
+  }
+  function dayLabel(ref) {
+    const base = ref.type === 'uteis' ? 'Horário de dias úteis' : 'Horário de fim de semana e feriados';
+    return base + (ref.shift < 0 ? ' (de ontem, depois da meia-noite)' : ref.shift > 0 ? ' (amanhã)' : '');
   }
 
   // Próximas partidas: dia de exploração de ontem (comboios depois da meia-noite), hoje e amanhã.
@@ -87,7 +93,7 @@
   }
 
   function stationOptions(list, chosen) {
-    return list.map(s => `<option value="${H.esc(s)}"${s === chosen ? ' selected' : ''}>${H.esc(s)}${s === COINA ? ' ★' : ''}</option>`).join('');
+    return list.map(s => `<option value="${H.esc(s)}"${s === chosen ? ' selected' : ''}>${H.esc(s)}</option>`).join('');
   }
 
   function renderControls() {
@@ -110,7 +116,7 @@
 
   function renderBody() {
     const box = el.querySelector('.ft-body');
-    if (err) { box.innerHTML = `<p class="status warn">Não foi possível carregar o horário da Fertagus (${H.esc(err)}).</p>`; return; }
+    if (err) { box.innerHTML = H.errorHtml(); return; }
     const wasOpen = !!(box.querySelector('details.full') || {}).open;
     const p = H.lisbonParts(), dir = st.dir, { from, to } = selFor(dir);
     const fromIdx = data.stations.indexOf(from), toIdx = data.stations.indexOf(to);
@@ -119,49 +125,67 @@
 
     const items = next.map(t => {
       const dur = Math.round(t.arr - t.dep);
-      const day = t.shift > 0 ? ' · amanhã' : '';
+      const w = H.bigWait(t.abs - p.mins, t.dep);
+      const small = (t.shift > 0 ? 'amanhã · ' : '') + w.small;
       const note = t.reach
-        ? `chega a ${H.esc(to)} às ${H.fmtTime(t.arr)} · ${dur} min`
-        : `<b>termina em ${H.esc(t.term)}</b> às ${H.fmtTime(t.arr)} · ${dur} min · não vai a ${H.esc(to)}`;
-      return `<li${t.reach ? '' : ' class="ft-short"'}><span><span class="wait">${H.fmtWait(t.abs - p.mins)}</span>
-        <span class="note">${note}</span></span>
-        <span class="ft-right"><span class="time">${H.fmtTime(t.dep)}${day}</span>
-        <span class="ft-tags">${routeTag(t, dir)}${carTag(t)}</span></span></li>`;
+        ? `Chega a ${H.esc(to)} às ${H.fmtTime(t.arr)} <span class="ft-nw">(viagem de ${dur} min)</span>`
+        : `<b>⚠ Só vai até ${H.esc(t.term)} — não serve para ${H.esc(to)}</b>`;
+      return `<li${t.reach ? '' : ' class="ft-short"'}>
+        <span class="ft-when"><span class="wait">${H.esc(w.big)}</span><span class="small">${H.esc(small)}</span></span>
+        <span class="ft-tags">${routeTag(t, dir, from)}${carTag(t)}</span>
+        <span class="note">${note}</span></li>`;
     }).join('');
+
+    // Comboios só de manhã: um aviso por cima da lista
+    const banner = next[0] && next[0].abs - p.mins > NIGHT_GAP
+      ? `<p class="banner">Não há comboios até de manhã. O primeiro é às ${H.fmtTime(next[0].dep)}.</p>` : '';
 
     // Horário completo do dia de exploração do próximo comboio (ou de hoje)
     const ref = next[0] || { shift: 0, type: H.dayType(p) };
-    const fullType = ref.type, off = ref.shift * 1440;
-    const full = tripsFor(fullType, dir, fromIdx, toIdx);
+    const off = ref.shift * 1440;
+    const full = tripsFor(ref.type, dir, fromIdx, toIdx);
     const nextAbs = next[0] ? next[0].abs : Infinity;
-    let lastH = -1, times = '';
+    let lastH = -1, times = '', hasDuplo = false, hasCoina = false;
     for (const t of full) {
-      const h = Math.floor(t.dep / 60) % 24;
-      if (h !== lastH) { times += `<span class="hr">${String(h).padStart(2, '0')}h${t.dep >= 1440 ? ' (madrugada)' : ''}</span>`; lastH = h; }
+      const h = t.dep >= 1440 ? 24 : Math.floor(t.dep / 60);
+      if (h !== lastH) { times += `<span class="hr">${h === 24 ? 'Depois da meia-noite' : String(h).padStart(2, '0') + 'h'}</span>`; lastH = h; }
       const abs = t.dep + off;
       const cls = abs === nextAbs ? 'nx' : (abs < p.mins - 0.5 ? 'past' : '');
-      const tip = (dir === 'to_setubal' ? 'até ' + t.term : 'desde ' + t.orig) + (t.duplo ? ' · composição dupla' : '');
-      times += `<span class="${(cls + ' ft-dep').trim()}" title="${H.esc(tip)}">${H.fmtTime(t.dep)}${routeTag(t, dir, true)}${carTag(t, true)}</span>`;
+      const c = chips(t, dir);
+      if (t.duplo) hasDuplo = true;
+      if (dir === 'to_setubal' && t.term === COINA) hasCoina = true;
+      times += `<span class="${(cls + ' ft-dep').trim()}">${H.fmtTime(t.dep)}${c}</span>`;
     }
-    const fullLabel = DAY_LABEL[fullType] + (ref.shift > 0 ? ' (amanhã)' : ref.shift < 0 ? ' (dia de ontem)' : '');
-    const fetched = data.fetched_at ? new Date(data.fetched_at).toLocaleDateString('pt-PT', { timeZone: H.TZ }) : '';
+    const key = [hasDuplo ? '<span class="ft-chip duplo">duplo</span> comboio duplo (mais carruagens)' : '',
+      hasCoina ? '<span class="ft-chip coina">só Coina</span> não vai além de Coina' : ''].filter(Boolean).join(' · ');
 
     box.innerHTML = `
-      <div class="grid"><article class="card">
+      <article class="card">
         <div class="card-head"><span class="badge" style="--c:#1d4f91">FT</span>
           <div><h2>${H.esc(from)} → ${H.esc(to)}</h2>
-          <div class="sub">${H.esc(DAY_LABEL[H.dayType(p)])}</div></div></div>
+          <div class="sub">${H.esc(dayLabel(ref))}</div></div></div>
+        ${banner}
         ${items ? `<ul class="next">${items}</ul>` : `<p class="empty">Sem comboios entre estas estações.</p>`}
-        <details class="full"${wasOpen ? ' open' : ''}><summary>Horário completo · ${H.esc(fullLabel)} (${full.length})</summary>
-          <div class="times">${times || '<span class="empty">Sem partidas.</span>'}</div>
-          <p class="status">${dir === 'to_setubal' ? 'Etiqueta = destino final do comboio' : 'Etiqueta = estação de origem do comboio'} · D = composição dupla (mais carruagens).</p></details>
-        <p class="status">Fonte: <a href="${H.esc(data.source_url)}" target="_blank" rel="noopener">fertagus.pt</a> — horário oficial, sem tempo real${fetched ? ` (obtido a ${H.esc(fetched)})` : ''}. Comboios depois da meia-noite contam para o dia anterior.</p>
-      </article></div>`;
+        <details class="full"${wasOpen ? ' open' : ''}><summary>Ver todas as partidas de hoje</summary>
+          ${key ? `<p class="ft-key">${key}</p>` : ''}
+          <div class="times">${times || '<span class="empty">Sem partidas.</span>'}</div></details>
+        <p class="status">Horário oficial da Fertagus (sem tempo real). Em dias de greve ou horários especiais (24 e 31 de dezembro), confirme em <a href="${H.esc(data.source_url)}" target="_blank" rel="noopener">fertagus.pt</a>.</p>
+      </article>`;
+  }
+
+  function load(fresh) {
+    err = null;
+    el.querySelector('.ft-body').innerHTML = '<p class="empty">A carregar horário…</p>';
+    (fresh ? H.getJSON(DATA, 10000) : H.getLocal(DATA)).then(d => {
+      if (!d || !d.stations || !d.services) throw new Error('dados');
+      data = d; renderControls(); renderBody();
+    }).catch(e => { err = (e && e.message) || 'erro'; renderBody(); });
   }
 
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b || !el.contains(b)) return;
+    if (b.hasAttribute('data-retry')) { load(true); return; }
     if (b.dataset.dir) { st.dir = b.dataset.dir; }
     else if (b.dataset.coina) { const s = selFor(st.dir); s[b.dataset.coina] = COINA; st.sel[st.dir] = s; }
     else return;
@@ -179,14 +203,11 @@
     init(root) {
       el = root;
       loadState();
-      el.innerHTML = `<p class="intro">Comboios Fertagus entre Lisboa e Setúbal. Aparecem todos os comboios que param na estação de embarque; muitos só circulam entre Roma-Areeiro e Coina — estão assinalados.</p>
+      el.innerHTML = `<p class="intro">Comboios Fertagus entre Lisboa e Setúbal. Atenção: alguns só vão até Coina.</p>
         <div class="controls ft-controls"></div><div class="ft-body"><p class="empty">A carregar horário…</p></div>`;
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
-      H.getLocal(DATA).then(d => {
-        if (!d || !d.stations || !d.services) throw new Error('dados inválidos');
-        data = d; renderControls(); renderBody();
-      }).catch(e => { err = e && e.message || 'erro'; renderBody(); });
+      load(false);
     },
     refresh() { if (el && (data || err)) renderBody(); },
     // exposto para testes
