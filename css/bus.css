@@ -1,7 +1,42 @@
 /* bus.css — extras do separador Autocarros (o resto vem de base.css) */
 .bus-status{margin:-6px 0 12px}
 .bus-card .card-head > div{min-width:0}
-.bus-card .card-head .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bus-card ul.next .time{display:flex;flex-direction:column;align-items:flex-end;gap:0}
-.bus-card ul.next .time .live,.bus-card ul.next .time .est{font-size:12px}
-.bus-card .empty b{color:var(--ink)}
+.bus-card .card-head .sub{font-size:15px;color:var(--mute)}
+
+/* Próximas partidas: espera + hora | linha (e destino); tempo real numa linha por baixo */
+.bus-card ul.next li{display:grid;grid-template-columns:max-content 1fr;align-items:start;gap:4px 10px}
+.bus-card ul.next .wait{white-space:nowrap}
+.bus-card .bus-when{display:flex;flex-direction:column;gap:3px}
+.bus-card ul.next .small{font-size:15px}
+.bus-card .bus-which{justify-self:end;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:3px;text-align:right}
+.bus-card .bus-dest{font-size:14px;color:var(--mute);line-height:1.25}
+.bus-card .bus-rt{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px}
+.bus-card .bus-rt .live{font-size:14px}
+.bus-card .bus-was{color:var(--mute)}
+/* Horas vindas do tempo real a verde */
+.bus-card li.is-live .wait,.bus-card li.is-live .small{color:var(--live)}
+
+/* Número da linha */
+.bus-line{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:26px;padding:0 7px;border-radius:7px;
+  background:var(--c,#c61d23);color:var(--tc,#fff);font-family:"Barlow Condensed","Barlow",sans-serif;font-weight:700;font-size:17px;line-height:1}
+.bus-chip{display:inline-block;vertical-align:1px;margin-left:4px;padding:0 5px;border-radius:5px;font-size:12px;line-height:1.5;font-weight:600;
+  background:var(--c,#c61d23);color:var(--tc,#fff);white-space:nowrap;text-decoration:none}
+
+/* Avisos */
+.bus-card .banner{margin:0}
+.bus-card .banner.bus-warn{color:var(--warn)}
+.bus-card .bus-after{margin:0;font-size:15px;color:var(--mute)}
+.bus-card .bus-after .bus-chip{margin-left:3px}
+.status .live{font-size:14px}
+
+/* Ecrãs largos: os dois cartões lado a lado, sem coluna vazia */
+#bus .bus-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));max-width:920px}
+.bus-card .bus-after .bus-t{white-space:nowrap}
+
+/* Lista do dia inteiro */
+.bus-card .times{gap:8px 14px}
+.bus-card .times .hr{font-size:14px}
+.bus-card .times .bus-t{white-space:nowrap}
+.bus-card .times span.nx .bus-chip{box-shadow:0 0 0 1px #0004}
+.bus-card .bus-legend{margin:2px 0 4px;font-size:14px;color:var(--mute)}
+.bus-card .bus-legend .bus-chip{margin-left:0}
